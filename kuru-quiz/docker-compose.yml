@@ -1,0 +1,49 @@
+name: kuru-quiz
+
+services:
+  kuru-quiz:
+    container_name: kuru-quiz
+    image: node:lts-bookworm
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - npm install --include=dev && npm run build && npm start
+    environment:
+      - TZ=Asia/Jakarta
+      - NPM_CONFIG_PRODUCTION=false
+      - PORT=3011
+      - VITE_API_BASE_URL=/api
+      - VITE_CENTRIFUGO_WS_URL=/connection/websocket
+      - PROXY_API_TARGET=http://CASAOS_IP:3012
+      - PROXY_WS_TARGET=http://CASAOS_IP:8000
+    hostname: kuru-quiz
+    labels:
+      icon: https://icon.casaos.io/main/all/nodejs.png
+    ports:
+      - target: 3011
+        published: "3011"
+        protocol: tcp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/kuru-quiz
+        target: /app
+    network_mode: bridge
+    privileged: false
+    cap_add: []
+    devices: []
+
+x-casaos:
+  author: self
+  category: self
+  hostname: ""
+  icon: https://icon.casaos.io/main/all/nodejs.png
+  index: /
+  is_uncontrolled: false
+  port_map: "3011"
+  scheme: http
+  store_app_id: kuru-quiz
+  title:
+    custom: kuru-quiz
+    en_us: Kuru Quiz

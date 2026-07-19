@@ -1,0 +1,60 @@
+name: kuru-quiz-backend
+
+services:
+  kuru-quiz-backend:
+    container_name: kuru-quiz-backend
+    image: node:lts-bookworm
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - npm install --include=dev && npm run build && npm start
+    environment:
+      - TZ=Asia/Jakarta
+      - NODE_ENV=production
+      - NPM_CONFIG_PRODUCTION=false
+      - PORT=3012
+      - DATABASE_URL=postgresql://kuru-quiz-user:CHANGE_ME_DB_PASSWORD@CASAOS_IP:5432/kuru-quiz
+      - APP_JWT_SECRET=CHANGE_ME_LONG_RANDOM_SECRET
+      - CENTRIFUGO_API_URL=http://centrifugo:9000/api
+      - CENTRIFUGO_HTTP_API_KEY=CHANGE_ME_CENTRIFUGO_API_KEY
+      - CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=CHANGE_ME_CENTRIFUGO_CLIENT_SECRET
+      - CORS_ORIGIN=http://CASAOS_IP:3011,https://YOUR_DOMAIN
+      - BOOTSTRAP_ADMIN_EMAIL=admin@kuruquiz.com
+      - BOOTSTRAP_ADMIN_PASSWORD=CHANGE_ME_ADMIN_PASSWORD
+    ports:
+      - target: 3012
+        published: "3012"
+        protocol: tcp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/kuru-quiz-backend
+        target: /app
+    networks:
+      - game-network
+    privileged: false
+    cap_add: []
+    devices: []
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - node -e "fetch('http://localhost:3012/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 180s
+
+networks:
+  game-network:
+    external: true
+    name: game-network
+
+x-casaos:
+  main: kuru-quiz-backend
+  port_map: "3012"
+  scheme: http
+  title:
+    custom: Kuru Quiz Backend
+    en_us: Kuru Quiz Backend
+  store_app_id: kuru-quiz-backend

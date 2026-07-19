@@ -1,0 +1,79 @@
+name: centrifugo
+
+services:
+  centrifugo:
+    container_name: centrifugo
+    image: centrifugo/centrifugo:v6.9.1
+    hostname: centrifugo
+    command:
+      - centrifugo
+    environment:
+      - CENTRIFUGO_ADMIN_ENABLED=true
+      - CENTRIFUGO_ADMIN_PASSWORD=CHANGE_ME_CENTRIFUGO_ADMIN_PASSWORD
+      - CENTRIFUGO_ADMIN_SECRET=CHANGE_ME_CENTRIFUGO_ADMIN_SECRET
+      - CENTRIFUGO_CHANNEL_WITHOUT_NAMESPACE_FORCE_RECOVERY=true
+      - CENTRIFUGO_CHANNEL_WITHOUT_NAMESPACE_HISTORY_SIZE=100
+      - CENTRIFUGO_CHANNEL_WITHOUT_NAMESPACE_HISTORY_TTL=300s
+      - CENTRIFUGO_CHANNEL_WITHOUT_NAMESPACE_PRESENCE=true
+      - CENTRIFUGO_CLIENT_ALLOWED_ORIGINS=http://CASAOS_IP:3011,https://YOUR_DOMAIN
+      - CENTRIFUGO_CLIENT_CONNECT_INCLUDE_SERVER_TIME=true
+      - CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=CHANGE_ME_CENTRIFUGO_CLIENT_SECRET
+      - CENTRIFUGO_ENGINE_TYPE=memory
+      - CENTRIFUGO_HEALTH_ENABLED=true
+      - CENTRIFUGO_HTTP_API_KEY=CHANGE_ME_CENTRIFUGO_API_KEY
+      - CENTRIFUGO_HTTP_SERVER_INTERNAL_PORT=9000
+      - CENTRIFUGO_LOG_LEVEL=info
+      - CENTRIFUGO_PROMETHEUS_ENABLED=true
+    ports:
+      - target: 8000
+        published: "8000"
+        protocol: tcp
+      - target: 9000
+        published: "9100"
+        protocol: tcp
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    deploy:
+      resources:
+        limits:
+          memory: 6144M
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    networks:
+      - game-network
+    privileged: false
+    cap_add: []
+    devices: []
+
+networks:
+  game-network:
+    external: true
+    name: game-network
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  author: self
+  category: Network
+  developer: Centrifugal Labs
+  hostname: ""
+  icon: https://raw.githubusercontent.com/centrifugal/centrifugal.dev/main/static/img/favicon.png
+  index: /
+  is_uncontrolled: false
+  main: centrifugo
+  port_map: "9100"
+  scheme: http
+  store_app_id: centrifugo
+  tagline:
+    en_us: Shared realtime server for quiz games and realtime apps.
+  thumbnail: https://raw.githubusercontent.com/centrifugal/centrifugal.dev/main/static/img/favicon.png
+  title:
+    custom: Centrifugo
+    en_us: Centrifugo
