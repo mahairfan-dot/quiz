@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save, Plus, Trash2, Image as ImageIcon, CheckCircle2, LayoutGrid, Clock, Star, Settings, Check, X, GripVertical, FileQuestion, Layers, Timer, Edit3, ImagePlus, ChevronDown, FileSpreadsheet, Upload, Bird, Fish, Rabbit, Turtle } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import * as XLSX from 'xlsx';
 import { ApiError, createQuiz, getQuiz, updateQuiz } from '../src/lib/api.ts';
 import { Question } from '../types.ts';
+import ExcelImportModal from '../src/components/ExcelImportModal.tsx';
 
 interface QuestionInput {
   id: number;
@@ -41,6 +41,7 @@ export default function CreateQuiz({ userRole }: CreateQuizProps) {
 
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
 
   // Layout baru: Master-Detail (Satu soal yang aktif)
   const [activeId, setActiveId] = useState(questions[0].id);
@@ -184,91 +185,29 @@ export default function CreateQuiz({ userRole }: CreateQuizProps) {
     return 'Gagal menyimpan kuis.';
   };
 
-  // Fungsi untuk import Excel
-  const handleImportExcel = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleImportedExcelQuestions = (imported: Array<{
+    type: 'multiple-choice' | 'true-false' | 'puzzle';
+    text: string;
+    options: string[];
+    correctIndex: number;
+    duration: number;
+  }>) => {
+    const importedQuestions = imported.map((question, idx) => ({
+      ...question,
+      id: Date.now() + idx,
+      points: 'normal'
+    }));
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const workbook = XLSX.read(bstr, { type: 'binary' });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const data = XLSX.utils.sheet_to_json<any>(worksheet);
-
-        const importedQuestions = data.map((row, idx) => {
-          // Mendukung header bahasa Indonesia dan Inggris
-          const rawType = (row['Tipe Kuis'] || row['Tipe'] || row['Type'] || 'pg').toLowerCase();
-          const questionType = rawType === 'benarsalah' || rawType === 'true-false' || rawType === 'true_false' ? 'true-false' : 
-                               rawType === 'puzzle' ? 'puzzle' : 'multiple-choice';
-          
-          const questionText = row['Soal'] || row['Pertanyaan'] || row['Question'] || row['Pertanyaa'] || '';
-          const duration = parseInt(row['Waktu'] || row['Time'] || row['Duration'] || '20');
-          const points = (row['Poin'] || row['Points'] || 'normal').toLowerCase() === 'double' ? 'double' : 'normal';
-          
-          let options = [
-            String(row['Opsi A'] || row['Option A'] || row['A'] || ''),
-            String(row['Opsi B'] || row['Option B'] || row['B'] || ''),
-            String(row['Opsi C'] || row['Option C'] || row['C'] || ''),
-            String(row['Opsi D'] || row['Option D'] || row['D'] || '')
-          ];
-
-          // Deteksi tanda * untuk jawaban benar
-          let correctIndex = 0;
-          options = options.map((opt, i) => {
-            if (opt.startsWith('*')) {
-              correctIndex = i;
-              return opt.substring(1).trim();
-            }
-            return opt.trim();
-          });
-
-          // Jika tidak ada tanda *, coba cari di kolom 'Jawaban Benar'
-          if (!options.some((opt, i) => row['Opsi ' + String.fromCharCode(65 + i)]?.toString().startsWith('*'))) {
-            const manualCorrect = parseInt(row['Jawaban Benar'] || row['Correct Answer'] || row['Correct'] || '1') - 1;
-            if (!isNaN(manualCorrect)) correctIndex = manualCorrect;
-          }
-
-          // Filter opsi kosong jika tipe true-false
-          if (questionType === 'true-false') {
-            options = options.slice(0, 2);
-            if (options[0] === '' && options[1] === '') {
-              options = ['Benar', 'Salah'];
-            }
-          }
-
-          return {
-            id: Date.now() + idx,
-            text: questionText,
-            options: options,
-            correctIndex: Math.max(0, Math.min(correctIndex, options.length - 1)),
-            type: questionType as any,
-            duration: duration,
-            points: points
-          };
-        });
-
-        if (importedQuestions.length > 0) {
-          if (questions.length === 1 && !questions[0].text.trim() && questions[0].options.every(o => !o.trim())) {
-            setQuestions(importedQuestions);
-          } else {
-            setQuestions([...questions, ...importedQuestions]);
-          }
-          setActiveId(importedQuestions[0].id);
-          setSidebarTab('questions');
-          alert(`Berhasil mengimport ${importedQuestions.length} soal dari Excel!`);
-        }
-      } catch (error) {
-        console.error('Error parsing Excel:', error);
-        alert('Gagal membaca file Excel. Pastikan format file sesuai.');
+    if (importedQuestions.length > 0) {
+      if (questions.length === 1 && !questions[0].text.trim() && questions[0].options.every(o => !o.trim())) {
+        setQuestions(importedQuestions);
+      } else {
+        setQuestions([...questions, ...importedQuestions]);
       }
-    };
-    reader.readAsBinaryString(file);
-    
-    // Reset input agar bisa upload file yang sama lagi
-    e.target.value = '';
+      setActiveId(importedQuestions[0].id);
+      setSidebarTab('questions');
+      alert(`Berhasil mengimport ${importedQuestions.length} soal dari Excel!`);
+    }
   };
 
   const saveQuiz = async () => {
@@ -334,6 +273,11 @@ export default function CreateQuiz({ userRole }: CreateQuizProps) {
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-white via-[#E2E6F0] to-[#CBD2E3]">
+      <ExcelImportModal
+        isOpen={isExcelImportOpen}
+        onClose={() => setIsExcelImportOpen(false)}
+        onImport={handleImportedExcelQuestions}
+      />
       <div className="w-full h-screen p-2 sm:p-4 max-w-[1600px] mx-auto animate-in fade-in zoom-in-95 duration-500 flex flex-col overflow-hidden">
       
       {/* Top Header Navigation */}
@@ -353,19 +297,15 @@ export default function CreateQuiz({ userRole }: CreateQuizProps) {
 
         <div className="flex items-center gap-3">
           {/* Tombol Import Excel */}
-          <label className="relative cursor-pointer">
-            <input 
-              type="file" 
-              accept=".xlsx,.xls"
-              onChange={handleImportExcel}
-              className="hidden"
-            />
-            <div className="rounded-xl py-2.5 px-5 font-bold text-sm text-white bg-gradient-to-br from-[#800F19] to-[#b31926] hover:opacity-90 shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 border border-white/20 group">
-              <FileSpreadsheet size={16} strokeWidth={2.5} className="group-hover:scale-110 transition-transform" />
-              <span className="hidden sm:inline">IMPORT EXCEL</span>
-              <span className="sm:hidden">IMPORT</span>
-            </div>
-          </label>
+          <button
+            type="button"
+            onClick={() => setIsExcelImportOpen(true)}
+            className="rounded-xl py-2.5 px-5 font-bold text-sm text-white bg-gradient-to-br from-[#800F19] to-[#b31926] hover:opacity-90 shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2 border border-white/20 group"
+          >
+            <FileSpreadsheet size={16} strokeWidth={2.5} className="group-hover:scale-110 transition-transform" />
+            <span className="hidden sm:inline">IMPORT EXCEL</span>
+            <span className="sm:hidden">IMPORT</span>
+          </button>
 
           <button 
             onClick={saveQuiz}

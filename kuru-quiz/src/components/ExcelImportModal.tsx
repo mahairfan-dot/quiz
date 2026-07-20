@@ -1,7 +1,7 @@
 
 import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
-import { X, FileSpreadsheet, AlertCircle, CheckCircle2, Upload, Loader2 } from 'lucide-react';
+import { X, FileSpreadsheet, AlertCircle, CheckCircle2, Upload, Loader2, Download } from 'lucide-react';
 
 interface QuestionInput {
   type: 'multiple-choice' | 'true-false' | 'puzzle';
@@ -30,6 +30,26 @@ const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ isOpen, onClose, on
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const templateRows = [
+    { Pertanyaan: 'Siapa nama anak Yuki?', 'Opsi A': '*Kiku & Maru', 'Opsi B': 'Kiku', 'Opsi C': 'Maru', 'Opsi D': 'Cola' },
+    { Pertanyaan: 'Apakah Cola itu kura-kura?', 'Opsi A': 'Benar', 'Opsi B': '*Salah', 'Opsi C': '', 'Opsi D': '' },
+    { Pertanyaan: 'Urutkan peliharaan dari paling ringan ke berat', 'Opsi A': 'Burung', 'Opsi B': 'Kelinci', 'Opsi C': 'Kucing', 'Opsi D': 'Anjing' }
+  ];
+
+  const handleDownloadTemplate = () => {
+    const worksheet = XLSX.utils.json_to_sheet(templateRows);
+    worksheet['!cols'] = [
+      { wch: 48 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 }
+    ];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template Soal');
+    XLSX.writeFile(workbook, 'template-import-soal-kuru-quiz.xlsx');
+  };
 
   if (!isOpen) return null;
 
@@ -183,7 +203,7 @@ const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ isOpen, onClose, on
             </div>
             <div>
               <h2 className="text-2xl font-black uppercase tracking-tighter italic">Import dari Excel</h2>
-              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Format: Kolom A (Soal), Kolom B+ (Opsi, * untuk Benar)</p>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Lihat contoh format dulu, lalu upload file .xlsx</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-colors">
@@ -194,22 +214,100 @@ const ExcelImportModal: React.FC<ExcelImportModalProps> = ({ isOpen, onClose, on
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-8">
           {!parsedData.length && !loading ? (
-            <div className="h-64 border-4 border-dashed border-gray-100 rounded-[2rem] flex flex-col items-center justify-center text-center p-10 group hover:border-[#E31B23]/30 transition-all">
-              <Upload className="h-12 w-12 text-gray-300 mb-4 group-hover:text-[#E31B23] transition-colors" />
-              <p className="text-gray-500 font-bold mb-6">Pilih file .xlsx untuk memulai import</p>
-              <input 
-                type="file" 
-                accept=".xlsx, .xls" 
-                className="hidden" 
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-              />
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="px-8 py-4 bg-gray-900 text-white rounded-2xl font-black text-sm hover:bg-black transition-all shadow-xl"
-              >
-                PILIH FILE EXCEL
-              </button>
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-5">
+                <div className="rounded-[1.5rem] border-2 border-gray-100 overflow-hidden bg-white">
+                  <div className="px-5 py-4 bg-gray-50 border-b border-gray-100">
+                    <p className="text-xs font-black text-gray-900 uppercase tracking-widest">Contoh Template</p>
+                    <p className="text-[11px] font-bold text-gray-500 mt-1">Kolom A untuk pertanyaan, kolom B sampai E untuk pilihan jawaban.</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[620px] text-left text-xs">
+                      <thead className="bg-white text-gray-400 uppercase tracking-widest text-[9px]">
+                        <tr>
+                          <th className="p-3 border-b border-gray-100">Pertanyaan</th>
+                          <th className="p-3 border-b border-gray-100">Opsi A</th>
+                          <th className="p-3 border-b border-gray-100">Opsi B</th>
+                          <th className="p-3 border-b border-gray-100">Opsi C</th>
+                          <th className="p-3 border-b border-gray-100">Opsi D</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {templateRows.map((row, index) => (
+                          <tr key={index} className="align-top">
+                            <td className="p-3 font-bold text-gray-800">{row.Pertanyaan}</td>
+                            <td className="p-3 font-bold text-gray-600">{row['Opsi A']}</td>
+                            <td className="p-3 font-bold text-gray-600">{row['Opsi B']}</td>
+                            <td className="p-3 font-bold text-gray-600">{row['Opsi C']}</td>
+                            <td className="p-3 font-bold text-gray-600">{row['Opsi D']}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="rounded-[1.5rem] bg-slate-50 border-2 border-slate-100 p-5 flex flex-col justify-between gap-5">
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-xs shrink-0">*</span>
+                      <div>
+                        <p className="text-sm font-black text-gray-900">Tandai jawaban benar</p>
+                        <p className="text-xs font-bold text-gray-500 leading-relaxed">Tambahkan tanda <span className="text-emerald-600">*</span> di depan pilihan yang benar, contoh <span className="text-gray-900">*Kiku & Maru</span>.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-black text-xs shrink-0">P</span>
+                      <div>
+                        <p className="text-sm font-black text-gray-900">Puzzle / urutan</p>
+                        <p className="text-xs font-bold text-gray-500 leading-relaxed">Untuk soal urutan, isi 3-4 opsi tanpa tanda <span className="text-gray-900">*</span>. Urutan kolom dianggap sebagai urutan benar.</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-black text-xs shrink-0">TF</span>
+                      <div>
+                        <p className="text-sm font-black text-gray-900">Benar / salah</p>
+                        <p className="text-xs font-bold text-gray-500 leading-relaxed">Gunakan dua opsi saja: <span className="text-gray-900">Benar</span> dan <span className="text-gray-900">Salah</span>, lalu beri tanda <span className="text-emerald-600">*</span> pada jawaban benar.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadTemplate}
+                    className="w-full px-5 py-4 bg-white border-2 border-gray-200 text-gray-900 rounded-2xl font-black text-sm hover:border-[#E31B23]/30 hover:text-[#E31B23] transition-all flex items-center justify-center gap-2 shadow-sm"
+                  >
+                    <Download className="h-4 w-4" />
+                    DOWNLOAD TEMPLATE
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-4 border-dashed border-gray-100 rounded-[2rem] flex flex-col items-center justify-center text-center p-8 group hover:border-[#E31B23]/30 transition-all">
+                <Upload className="h-10 w-10 text-gray-300 mb-3 group-hover:text-[#E31B23] transition-colors" />
+                <p className="text-gray-700 font-black mb-1">Sudah isi template?</p>
+                <p className="text-gray-500 font-bold mb-5 text-sm">Upload file .xlsx atau .xls untuk dicek sebelum masuk ke kuis.</p>
+                <input 
+                  type="file" 
+                  accept=".xlsx, .xls" 
+                  className="hidden" 
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                />
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-8 py-4 bg-gray-900 text-white rounded-2xl font-black text-sm hover:bg-black transition-all shadow-xl"
+                >
+                  PILIH FILE EXCEL
+                </button>
+              </div>
+
+              {error && (
+                <div className="rounded-2xl border-2 border-red-100 bg-red-50 p-4 text-sm font-bold text-red-600 flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4" />
+                  {error}
+                </div>
+              )}
             </div>
           ) : loading ? (
             <div className="h-64 flex flex-col items-center justify-center">
